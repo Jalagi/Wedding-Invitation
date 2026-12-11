@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Calendar, Clock, MapPin, Phone, Utensils, ExternalLink } from 'lucide-react';
+import { Calendar, Clock, Eye, EyeOff, MapPin, Phone, Utensils, ExternalLink } from 'lucide-react';
 import type { LanguageCode, WeddingData } from '../types/wedding';
 import { getDictionary, pickLocalized } from '../hooks/useTranslation';
+import { maskPhoneNumber } from '../utils/security';
 import { RoyalSectionDivider } from './ornaments/RoyalOrnaments';
 
 interface WeddingDetailsProps {
@@ -17,6 +18,7 @@ export const WeddingDetails: React.FC<WeddingDetailsProps> = ({
   reducedMotion,
 }) => {
   const dict = getDictionary(language);
+  const [revealContacts, setRevealContacts] = useState(false);
 
   const venueMapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
     data.venue.googleMapsQuery || `${data.venue.name}, ${data.venue.address}`
@@ -168,16 +170,39 @@ export const WeddingDetails: React.FC<WeddingDetailsProps> = ({
                     {data.pratanam.contactNumbers.length > 0 && (
                       <div className="flex items-start gap-3">
                         <Phone className="w-4 h-4 text-[#D4AF37] shrink-0 mt-0.5" />
-                        <dd className="flex flex-wrap gap-x-3 gap-y-1">
-                          {data.pratanam.contactNumbers.map((num) => (
-                            <a
-                              key={num}
-                              href={`tel:${num}`}
-                              className="underline decoration-[#D4AF37]/60 hover:text-[#F3DC8A]"
-                            >
-                              {num}
-                            </a>
-                          ))}
+                        <dd className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                          {revealContacts ? (
+                            data.pratanam.contactNumbers.map((num) => (
+                              <a
+                                key={num}
+                                href={`tel:${num.replace(/[^\d+]/g, '')}`}
+                                className="underline decoration-[#D4AF37]/60 hover:text-[#F3DC8A]"
+                              >
+                                {num}
+                              </a>
+                            ))
+                          ) : (
+                            <span className="text-[#F6ECD9]/80">
+                              {data.pratanam.contactNumbers.map((n) => maskPhoneNumber(n)).join(', ')}
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setRevealContacts((prev) => !prev)}
+                            className="inline-flex items-center gap-1 rounded-full border border-[#D4AF37]/40 px-2.5 py-0.5 text-[11px] text-[#F3DC8A] hover:bg-[#5B0E14] transition cursor-pointer"
+                          >
+                            {revealContacts ? (
+                              <>
+                                <EyeOff className="w-3 h-3" />
+                                <span>Hide</span>
+                              </>
+                            ) : (
+                              <>
+                                <Eye className="w-3 h-3" />
+                                <span>Tap to view</span>
+                              </>
+                            )}
+                          </button>
                         </dd>
                       </div>
                     )}

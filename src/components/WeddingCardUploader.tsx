@@ -2,11 +2,13 @@ import React, { useState } from 'react';
 import { AlertTriangle, CheckCircle2, FileText, Loader2, Upload } from 'lucide-react';
 import type { LanguageCode, WeddingData } from '../types/wedding';
 import { extractMarathiTextFromCard, type OcrProgress } from '../services/ocrService';
+import { uploadProtectedWeddingCard } from '../services/storageService';
 import {
   mergeParsedFieldsIntoWeddingData,
   parseExtractedMarathiCard,
   translationService,
 } from '../services/translationService';
+import { sanitizeText } from '../utils/security';
 
 interface WeddingCardUploaderProps {
   currentData: WeddingData;
@@ -51,22 +53,28 @@ export const WeddingCardUploader: React.FC<WeddingCardUploaderProps> = ({
       const result = await extractMarathiTextFromCard(file, (prog) => setOcrProgress(prog));
       setPreviewUrl(result.previewImageUrl);
       setConfidence(result.confidence);
-      setRawMarathiText(result.rawText);
+      setRawMarathiText(sanitizeText(result.rawText, 12000));
 
       const parsed = parseExtractedMarathiCard(result.rawText);
-      setBrideName(parsed.brideName || currentData.bride.name);
-      setGroomName(parsed.groomName || currentData.groom.name);
-      setDisplayDate(parsed.displayDate || currentData.ceremony.displayDate);
-      setMuhurthamTime(parsed.muhurthamTime || currentData.ceremony.muhurthamTime);
-      setContacts(parsed.contactNumbers.join(', '));
+      setBrideName(sanitizeText(parsed.brideName || currentData.bride.name, 100));
+      setGroomName(sanitizeText(parsed.groomName || currentData.groom.name, 100));
+      setDisplayDate(sanitizeText(parsed.displayDate || currentData.ceremony.displayDate, 40));
+      setMuhurthamTime(sanitizeText(parsed.muhurthamTime || currentData.ceremony.muhurthamTime, 40));
+      setContacts(sanitizeText(parsed.contactNumbers.join(', '), 80));
       setUnclearNotes(parsed.unclearNotes);
 
       const translation = await translationService.translateText(result.rawText, 'mr', language);
-      setTranslatedMessage(translation.translatedText);
+      setTranslatedMessage(sanitizeText(translation.translatedText, 8000));
       setTranslationNotice(translation.notice || null);
       setHasExtracted(true);
+
+      // Securely validate and archive original card in private owner storage when available
+      const uploadStatus = await uploadProtectedWeddingCard(file, result.detectedMime);
+      if (uploadStatus.ok && uploadStatus.storedRemotely) {
+        setAppliedMessage(uploadStatus.message);
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to process the uploaded wedding card.');
+      setError(err instanceof Error ? err.message : 'Unable to process the uploaded wedding card.');
     } finally {
       setOcrProgress(null);
     }

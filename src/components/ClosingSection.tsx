@@ -4,7 +4,9 @@ import { Check, Copy, HeartHandshake, Send, Share2 } from 'lucide-react';
 import type { LanguageCode, RsvpEntry, WeddingData } from '../types/wedding';
 import { getDictionary } from '../hooks/useTranslation';
 import { submitRsvp } from '../services/storageService';
+import { isSafeHttpUrl, sanitizeText } from '../utils/security';
 import { BrassDiya, KolamMandala, RoyalSectionDivider } from './ornaments/RoyalOrnaments';
+import { MeenakshiGopuram } from './ornaments/MeenakshiGopuram';
 
 interface ClosingSectionProps {
   data: WeddingData;
@@ -27,10 +29,12 @@ export const ClosingSection: React.FC<ClosingSectionProps> = ({
   const [message, setMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submittedSuccess, setSubmittedSuccess] = useState(false);
+  const [rsvpError, setRsvpError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
+  const overrideUrl = data.publicUrlOverride?.trim() || '';
   const publicUrl =
-    data.publicUrlOverride?.trim() ||
+    (overrideUrl && isSafeHttpUrl(overrideUrl) ? overrideUrl : '') ||
     (typeof window !== 'undefined' ? window.location.origin + window.location.pathname : '');
 
   const whatsappText = `With great joy, we invite you and your family to celebrate our special occasion.\n\nPlease join us and bless the couple.\n\nView our wedding invitation here:\n${publicUrl}\n\nWith love,\nOur Family`;
@@ -63,19 +67,28 @@ export const ClosingSection: React.FC<ClosingSectionProps> = ({
 
   const handleRsvpSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!guestName.trim()) return;
+    const cleanName = sanitizeText(guestName, 100);
+    if (cleanName.length < 2) {
+      setRsvpError('Please enter your name (at least 2 characters).');
+      return;
+    }
     setSubmitting(true);
+    setRsvpError(null);
     try {
-      const saved = await submitRsvp({
-        guestName: guestName.trim(),
+      const result = await submitRsvp({
+        guestName: cleanName,
         attendees,
         status,
-        message: message.trim(),
+        message: sanitizeText(message, 500),
       });
+      if (!result.ok || !result.entry) {
+        setRsvpError(result.error || 'Unable to submit RSVP right now.');
+        return;
+      }
       setSubmittedSuccess(true);
       setGuestName('');
       setMessage('');
-      onRsvpSubmitted?.(saved);
+      onRsvpSubmitted?.(result.entry);
     } finally {
       setSubmitting(false);
     }
@@ -120,6 +133,8 @@ export const ClosingSection: React.FC<ClosingSectionProps> = ({
                   <input
                     type="text"
                     required
+                    minLength={2}
+                    maxLength={100}
                     value={guestName}
                     onChange={(e) => setGuestName(e.target.value)}
                     placeholder={dict.closing.guestNamePlaceholder}
@@ -164,12 +179,19 @@ export const ClosingSection: React.FC<ClosingSectionProps> = ({
                   </label>
                   <textarea
                     rows={2}
+                    maxLength={500}
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
                     placeholder={dict.closing.blessingsPlaceholder}
                     className="w-full rounded-xl border border-[#D4AF37]/70 bg-white/85 px-3.5 py-2 text-[#2B0609] placeholder:text-[#5B0E14]/45 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]"
                   />
                 </div>
+
+                {rsvpError && (
+                  <p className="text-xs text-red-800 bg-red-100 border border-red-300 rounded-xl px-3 py-2">
+                    {rsvpError}
+                  </p>
+                )}
 
                 <button
                   type="submit"
@@ -251,10 +273,20 @@ export const ClosingSection: React.FC<ClosingSectionProps> = ({
             <KolamMandala className="w-72 h-72 animate-mandala-slow" />
           </div>
           <div className="relative z-10 flex flex-col items-center">
-            <div className="flex items-center gap-6 mb-3">
-              <BrassDiya className="w-12 h-12" />
-              <BrassDiya className="w-12 h-12" />
-            </div>
+            <motion.div
+              initial={reducedMotion ? undefined : { opacity: 0, y: 22, scale: 0.95 }}
+              whileInView={{ opacity: 1, y: 0, scale: 1 }}
+              viewport={{ once: true, amount: 0.3 }}
+              transition={{ duration: 0.85, ease: 'easeOut' }}
+              className="flex items-end justify-center gap-3 sm:gap-6 mb-4 pointer-events-none select-none"
+            >
+              <BrassDiya className="w-10 h-10 sm:w-12 sm:h-12 shrink-0" />
+              <MeenakshiGopuram
+                variant="shrine"
+                className="w-40 sm:w-52 h-auto drop-shadow-[0_12px_26px_rgba(0,0,0,0.55)]"
+              />
+              <BrassDiya className="w-10 h-10 sm:w-12 sm:h-12 shrink-0" />
+            </motion.div>
             <h2 className="font-display text-2xl sm:text-4xl text-gold-gradient max-w-2xl leading-snug">
               {dict.closing.headline}
             </h2>

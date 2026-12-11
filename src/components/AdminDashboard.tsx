@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   ArrowLeft,
   Calendar,
@@ -6,7 +6,9 @@ import {
   Download,
   Eye,
   Lock,
+  LogOut,
   Plus,
+  RefreshCw,
   RotateCcw,
   Save,
   ShieldAlert,
@@ -15,8 +17,15 @@ import {
   Users,
 } from 'lucide-react';
 import type { LanguageCode, RsvpEntry, WeddingData, WeddingEvent } from '../types/wedding';
-import { getSupabaseClient, isSupabaseConfigured } from '../services/supabaseClient';
-import { resetWeddingData, saveWeddingData } from '../services/storageService';
+import { SAMPLE_WEDDING_DATA, UPLOADED_CARD_WEDDING_DATA } from '../data/weddingData';
+import {
+  checkAdminSession,
+  loadRsvps,
+  loginAdmin,
+  logoutAdmin,
+  saveWeddingData,
+} from '../services/storageService';
+import { isSafeHttpUrl } from '../utils/security';
 import { WeddingCardUploader } from './WeddingCardUploader';
 
 interface AdminDashboardProps {
@@ -30,8 +39,6 @@ interface AdminDashboardProps {
 
 type AdminTab = 'details' | 'events' | 'family' | 'upload' | 'rsvps';
 
-const DEMO_PASSCODE = (import.meta.env.VITE_ADMIN_PIN as string | undefined) || '2027';
-
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   data,
   language,
@@ -41,7 +48,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onExitAdmin,
 }) => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [pinInput, setPinInput] = useState('');
+  const [checkingSession, setCheckingSession] = useState(true);
+  const [signedInEmail, setSignedInEmail] = useState<string | null>(null);
   const [emailInput, setEmailInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
   const [authError, setAuthError] = useState<string | null>(null);
@@ -49,61 +57,104 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const [draft, setDraft] = useState<WeddingData>(data);
   const [activeTab, setActiveTab] = useState<AdminTab>('details');
-  const [saveNotice, setSaveNotice] = useState<string | null>(null);
+  const [saveNotice, setSaveNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [rsvpList, setRsvpList] = useState<RsvpEntry[]>(rsvps);
+  const [rsvpError, setRsvpError] = useState<string | null>(null);
+  const [loadingRsvps, setLoadingRsvps] = useState(false);
+
+  const refreshRsvps = useCallback(async () => {
+    setLoadingRsvps(true);
+    setRsvpError(null);
+    try {
+      const result = await loadRsvps();
+      setRsvpList(result.rsvps);
+      if (result.error) setRsvpError(result.error);
+    } finally {
+      setLoadingRsvps(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void checkAdminSession().then((session) => {
+      if (!active) return;
+      setCheckingSession(false);
+      if (session.authenticated) {
+        setIsAuthenticated(true);
+        setSignedInEmail(session.email || null);
+        void refreshRsvps();
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [refreshRsvps]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
-
-    if (isSupabaseConfigured) {
-      const supabase = getSupabaseClient();
-      if (!supabase) return;
-      setAuthLoading(true);
-      try {
-        const { error } = await supabase.auth.signInWithPassword({
-          email: emailInput.trim(),
-          password: passwordInput,
-        });
-        if (error) {
-          setAuthError(error.message);
-        } else {
-          setIsAuthenticated(true);
-        }
-      } finally {
-        setAuthLoading(false);
+    setAuthLoading(true);
+    try {
+      const res = await loginAdmin(emailInput.trim(), passwordInput);
+      if (!res.ok) {
+        setAuthError(res.error || 'Authentication failed.');
+      } else {
+        setIsAuthenticated(true);
+        setSignedInEmail(res.email || emailInput.trim());
+        setPasswordInput('');
+        void refreshRsvps();
       }
-      return;
-    }
-
-    if (pinInput.trim() === DEMO_PASSCODE) {
-      setIsAuthenticated(true);
-    } else {
-      setAuthError('Incorrect owner passcode.');
+    } finally {
+      setAuthLoading(false);
     }
   };
 
+  const handleLogout = async () => {
+    await logoutAdmin();
+    setIsAuthenticated(false);
+    setSignedInEmail(null);
+    setRsvpList([]);
+  };
+
   const handleSave = async () => {
+    if (draft.publicUrlOverride?.trim() && !isSafeHttpUrl(draft.publicUrlOverride)) {
+      setSaveNotice({
+        ok: false,
+        text: 'Public Share URL must start with https:// (or http://localhost).',
+      });
+      return;
+    }
+
     setSaving(true);
     setSaveNotice(null);
     try {
       const result = await saveWeddingData(draft);
-      onDataUpdated(draft);
-      setSaveNotice(result.message);
+      if (result.ok) {
+        onDataUpdated(draft);
+      }
+      setSaveNotice({ ok: result.ok, text: result.message });
     } finally {
       setSaving(false);
     }
   };
 
   const handleReset = async (preset: 'card' | 'sample') => {
-    const fresh = await resetWeddingData(preset);
+    const fresh = preset === 'sample' ? SAMPLE_WEDDING_DATA : UPLOADED_CARD_WEDDING_DATA;
     setDraft(fresh);
-    onDataUpdated(fresh);
-    setSaveNotice(
-      preset === 'sample'
-        ? 'Reset to sample preview dataset.'
-        : 'Reset to original extracted Marathi card details (Sangita & Prathamesh).'
-    );
+    const result = await saveWeddingData(fresh);
+    if (result.ok) {
+      onDataUpdated(fresh);
+      setSaveNotice({
+        ok: true,
+        text:
+          preset === 'sample'
+            ? 'Reset to sample preview dataset and saved to server.'
+            : 'Reset to extracted Marathi card details (Sangita & Prathamesh) and saved to server.',
+      });
+    } else {
+      setSaveNotice({ ok: false, text: result.message });
+    }
   };
 
   const handleExportJson = () => {
@@ -146,6 +197,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }));
   };
 
+  if (checkingSession) {
+    return (
+      <div className="min-h-screen bg-[#220407] text-[#F3DC8A] flex items-center justify-center p-4 font-royal text-sm">
+        Verifying owner session...
+      </div>
+    );
+  }
+
   if (!isAuthenticated) {
     return (
       <div className="min-h-screen bg-[#220407] text-[#FDF8EE] flex items-center justify-center p-4">
@@ -164,64 +223,48 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <h1 className="font-display text-2xl text-gold-gradient">Wedding Invitation Manager</h1>
           </div>
           <p className="text-xs text-[#F6ECD9]/80 leading-relaxed">
-            Protected owner portal for editing wedding details, uploading a new Marathi card, and reviewing RSVPs.
+            Server-authenticated owner portal for managing wedding details, card OCR uploads, and RSVPs.
           </p>
 
           <div className="mt-4 flex items-start gap-2 rounded-xl bg-[#240407] border border-[#D4AF37]/30 p-3 text-[11px] text-[#F6ECD9]/80">
             <ShieldAlert className="w-4 h-4 text-[#D4AF37] shrink-0 mt-0.5" />
             <span>
-              {isSupabaseConfigured
-                ? 'Supabase Auth is active. Sign in with your owner Supabase account to publish updates centrally.'
-                : 'Prototype Mode: Changes save to browser localStorage and use a local owner passcode (default: 2027). Connect Supabase Auth + RLS before sharing private admin controls in production.'}
+              Protected by server-side authentication and signed HttpOnly session cookies. Only the authorized owner account can modify wedding details or view guest RSVPs.
             </span>
           </div>
 
           <form onSubmit={handleLogin} className="mt-5 space-y-4 text-sm">
-            {isSupabaseConfigured ? (
-              <>
-                <div>
-                  <label className="block text-xs text-[#D4AF37] mb-1">Owner Email</label>
-                  <input
-                    type="email"
-                    required
-                    value={emailInput}
-                    onChange={(e) => setEmailInput(e.target.value)}
-                    className="w-full rounded-xl bg-[#1E0306] border border-[#D4AF37]/45 px-3.5 py-2.5 text-[#FDF8EE]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs text-[#D4AF37] mb-1">Password</label>
-                  <input
-                    type="password"
-                    required
-                    value={passwordInput}
-                    onChange={(e) => setPasswordInput(e.target.value)}
-                    className="w-full rounded-xl bg-[#1E0306] border border-[#D4AF37]/45 px-3.5 py-2.5 text-[#FDF8EE]"
-                  />
-                </div>
-              </>
-            ) : (
-              <div>
-                <label className="block text-xs text-[#D4AF37] mb-1">Owner Passcode</label>
-                <input
-                  type="password"
-                  required
-                  value={pinInput}
-                  onChange={(e) => setPinInput(e.target.value)}
-                  placeholder="Enter passcode (demo: 2027)"
-                  className="w-full rounded-xl bg-[#1E0306] border border-[#D4AF37]/45 px-3.5 py-2.5 text-[#FDF8EE]"
-                />
-              </div>
-            )}
+            <div>
+              <label className="block text-xs text-[#D4AF37] mb-1">Owner Email</label>
+              <input
+                type="email"
+                required
+                autoComplete="username"
+                value={emailInput}
+                onChange={(e) => setEmailInput(e.target.value)}
+                className="w-full rounded-xl bg-[#1E0306] border border-[#D4AF37]/45 px-3.5 py-2.5 text-[#FDF8EE]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-[#D4AF37] mb-1">Password</label>
+              <input
+                type="password"
+                required
+                autoComplete="current-password"
+                value={passwordInput}
+                onChange={(e) => setPasswordInput(e.target.value)}
+                className="w-full rounded-xl bg-[#1E0306] border border-[#D4AF37]/45 px-3.5 py-2.5 text-[#FDF8EE]"
+              />
+            </div>
 
             {authError && <p className="text-xs text-red-300">{authError}</p>}
 
             <button
               type="submit"
               disabled={authLoading}
-              className="w-full rounded-full bg-gold-foil px-5 py-3 text-xs font-royal font-bold tracking-widest uppercase text-[#2B0609] hover:brightness-110 transition cursor-pointer"
+              className="w-full rounded-full bg-gold-foil px-5 py-3 text-xs font-royal font-bold tracking-widest uppercase text-[#2B0609] hover:brightness-110 transition cursor-pointer disabled:opacity-60"
             >
-              {authLoading ? 'Signing In...' : 'Unlock Invitation Manager'}
+              {authLoading ? 'Signing In...' : 'Sign In to Invitation Manager'}
             </button>
           </form>
         </div>
@@ -282,15 +325,30 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <Save className="w-3.5 h-3.5" />
               <span>{saving ? 'Saving...' : 'Save Changes'}</span>
             </button>
+            <button
+              type="button"
+              onClick={() => void handleLogout()}
+              title={signedInEmail ? `Signed in as ${signedInEmail}` : 'Sign out'}
+              className="inline-flex items-center gap-1.5 rounded-full border border-red-400/40 px-3 py-1.5 text-xs text-red-200 hover:bg-red-950/50 cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Sign Out</span>
+            </button>
           </div>
         </div>
       </header>
 
       <main className="max-w-6xl mx-auto px-4 pt-6 space-y-6">
         {saveNotice && (
-          <div className="flex items-center gap-2 rounded-xl bg-emerald-950/70 border border-emerald-400/40 px-4 py-3 text-xs text-emerald-200">
+          <div
+            className={`flex items-center gap-2 rounded-xl px-4 py-3 text-xs border ${
+              saveNotice.ok
+                ? 'bg-emerald-950/70 border-emerald-400/40 text-emerald-200'
+                : 'bg-red-950/70 border-red-400/40 text-red-200'
+            }`}
+          >
             <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span>{saveNotice}</span>
+            <span>{saveNotice.text}</span>
           </div>
         )}
 
@@ -312,7 +370,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             { id: 'events' as AdminTab, label: 'Event Timeline', icon: Calendar },
             { id: 'family' as AdminTab, label: 'Family, Languages & Theme', icon: Users },
             { id: 'upload' as AdminTab, label: 'Upload Card (OCR)', icon: Upload },
-            { id: 'rsvps' as AdminTab, label: `RSVPs (${rsvps.length})`, icon: Users },
+            { id: 'rsvps' as AdminTab, label: `RSVPs (${rsvpList.length})`, icon: Users },
           ].map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -791,15 +849,44 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
         {/* TAB 5: Guest RSVPs */}
         {activeTab === 'rsvps' && (
-          <div className="rounded-2xl bg-[#2B0609] border border-[#D4AF37]/35 p-5">
-            <h2 className="font-display text-lg text-[#F3DC8A] mb-3">
-              Guest Responses ({rsvps.length})
-            </h2>
-            {rsvps.length === 0 ? (
+          <div className="rounded-2xl bg-[#2B0609] border border-[#D4AF37]/35 p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-display text-lg text-[#F3DC8A]">
+                  Guest Attendance &amp; RSVPs ({rsvpList.length})
+                </h2>
+                <p className="text-xs text-[#F6ECD9]/80 mt-0.5">
+                  Confirmed Attending Headcount:{' '}
+                  <span className="font-semibold text-[#F3DC8A]">
+                    {rsvpList
+                      .filter((r) => r.status === 'attending')
+                      .reduce((sum, r) => sum + r.attendees, 0)}{' '}
+                    guests
+                  </span>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void refreshRsvps()}
+                disabled={loadingRsvps}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#D4AF37]/45 px-3.5 py-1.5 text-xs text-[#F3DC8A] hover:bg-white/5 cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loadingRsvps ? 'animate-spin' : ''}`} />
+                <span>{loadingRsvps ? 'Refreshing...' : 'Refresh'}</span>
+              </button>
+            </div>
+
+            {rsvpError && (
+              <div className="rounded-xl bg-amber-950/50 border border-amber-400/40 p-3 text-xs text-amber-200">
+                {rsvpError}
+              </div>
+            )}
+
+            {rsvpList.length === 0 ? (
               <p className="text-xs text-[#F6ECD9]/70">No RSVP submissions recorded yet.</p>
             ) : (
               <div className="space-y-2.5 text-xs">
-                {rsvps.map((item) => (
+                {rsvpList.map((item) => (
                   <div
                     key={item.id}
                     className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#1A0305] border border-[#D4AF37]/25 p-3"
@@ -807,6 +894,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <div>
                       <p className="font-semibold text-[#FDF8EE]">{item.guestName}</p>
                       {item.message && <p className="text-[#F6ECD9]/75 mt-0.5">{item.message}</p>}
+                      <p className="text-[11px] text-[#F6ECD9]/50 mt-0.5">
+                        {new Date(item.submittedAt).toLocaleString()}
+                      </p>
                     </div>
                     <div className="text-right">
                       <span

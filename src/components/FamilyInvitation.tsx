@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { ChevronDown, ChevronUp, Users } from 'lucide-react';
 import type { LanguageCode, WeddingData } from '../types/wedding';
 import { getDictionary, pickLocalized } from '../hooks/useTranslation';
+import { redactPhoneNumbersFromText } from '../utils/security';
 import { RoyalSectionDivider, SacredKalash } from './ornaments/RoyalOrnaments';
 
 interface FamilyInvitationProps {
@@ -166,7 +167,7 @@ export const FamilyInvitation: React.FC<FamilyInvitationProps> = ({
 
             {showOriginalCard && (
               <pre className="mt-4 max-h-72 overflow-y-auto rounded-2xl bg-[#210406] border border-[#D4AF37]/30 p-4 text-left font-indic text-xs text-[#F6ECD9]/85 whitespace-pre-wrap leading-relaxed">
-                {data.originalMarathiCardText}
+                {redactPhoneNumbersFromText(data.originalMarathiCardText)}
               </pre>
             )}
           </div>

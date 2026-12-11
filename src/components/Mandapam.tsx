@@ -10,6 +10,7 @@ import {
   RoyalSectionDivider,
   SacredKalash,
 } from './ornaments/RoyalOrnaments';
+import { MeenakshiGopuram } from './ornaments/MeenakshiGopuram';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -27,6 +28,30 @@ export const Mandapam: React.FC<MandapamProps> = ({ data, language, reducedMotio
     if (reducedMotion || !sectionRef.current) return;
 
     const ctx = gsap.context(() => {
+      gsap.from('.mandapam-gopuram-reveal', {
+        y: 40,
+        opacity: 0,
+        scale: 0.94,
+        duration: 1.05,
+        ease: 'power3.out',
+        scrollTrigger: {
+          trigger: sectionRef.current,
+          start: 'top 82%',
+          once: true,
+        },
+      });
+
+      gsap.to('.mandapam-gopuram-parallax', {
+        y: -16,
+        ease: 'none',
+        scrollTrigger: {
+          trigger: sectionRef.current,
+          start: 'top bottom',
+          end: 'bottom top',
+          scrub: true,
+        },
+      });
+
       gsap.from('.mandapam-canopy', {
         y: -45,
         opacity: 0,
@@ -99,8 +124,18 @@ export const Mandapam: React.FC<MandapamProps> = ({ data, language, reducedMotio
           {dict.mandapam.subtitle}
         </p>
 
+        {/* Madurai Meenakshi Temple Style Rajagopuram Gateway */}
+        <div className="mandapam-gopuram-reveal mt-8 flex justify-center pointer-events-none select-none">
+          <div className="mandapam-gopuram-parallax -mb-4 sm:-mb-6">
+            <MeenakshiGopuram
+              variant="grand"
+              className="w-60 sm:w-80 md:w-96 h-auto drop-shadow-[0_18px_36px_rgba(0,0,0,0.65)]"
+            />
+          </div>
+        </div>
+
         {/* Architectural Kalyana Mandapam Scene */}
-        <div className="relative mt-10 mx-auto max-w-3xl rounded-3xl bg-gradient-to-b from-[#3E080E] via-[#2F060A] to-[#210406] border-2 border-[#D4AF37]/60 shadow-[0_30px_80px_rgba(0,0,0,0.65)] overflow-hidden pt-4 pb-6 px-2 sm:px-6">
+        <div className="relative z-10 mx-auto max-w-3xl rounded-3xl bg-gradient-to-b from-[#3E080E] via-[#2F060A] to-[#210406] border-2 border-[#D4AF37]/60 shadow-[0_30px_80px_rgba(0,0,0,0.65)] overflow-hidden pt-4 pb-6 px-2 sm:px-6">
           {/* Top Temple Arch & Mango Leaf Canopy */}
           <div className="mandapam-canopy relative z-20">
             <svg

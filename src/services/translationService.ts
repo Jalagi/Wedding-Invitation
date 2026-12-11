@@ -1,4 +1,5 @@
 import type { LanguageCode, WeddingData } from '../types/wedding';
+import { isSafeHttpUrl, sanitizeText } from '../utils/security';
 
 export interface TranslationProvider {
   name: string;
@@ -69,13 +70,13 @@ class ConfigurableTranslationService implements TranslationProvider {
       return { translatedText: text, usedAutomaticProvider: false };
     }
 
-    if (CONFIGURED_ENDPOINT) {
+    if (CONFIGURED_ENDPOINT && isSafeHttpUrl(CONFIGURED_ENDPOINT)) {
       try {
         const res = await fetch(CONFIGURED_ENDPOINT, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            q: text,
+            q: text.slice(0, 5000),
             source: sourceLang,
             target: targetLang,
             format: 'text',
@@ -86,7 +87,7 @@ class ConfigurableTranslationService implements TranslationProvider {
           const data = (await res.json()) as { translatedText?: string };
           if (data.translatedText) {
             return {
-              translatedText: data.translatedText,
+              translatedText: sanitizeText(data.translatedText, 8000),
               usedAutomaticProvider: true,
             };
           }
@@ -140,10 +141,10 @@ export function parseExtractedMarathiCard(rawText: string): ParsedCardFields {
   }
 
   return {
-    brideName: brideMatch?.[1]?.trim(),
-    groomName: groomMatch?.[1]?.trim(),
-    displayDate: dateMatch?.[1]?.replace(/\s+/g, ''),
-    muhurthamTime: timeMatch?.[1]?.trim(),
+    brideName: brideMatch?.[1] ? sanitizeText(brideMatch[1], 100) : undefined,
+    groomName: groomMatch?.[1] ? sanitizeText(groomMatch[1], 100) : undefined,
+    displayDate: dateMatch?.[1] ? sanitizeText(dateMatch[1].replace(/\s+/g, ''), 40) : undefined,
+    muhurthamTime: timeMatch?.[1] ? sanitizeText(timeMatch[1], 40) : undefined,
     contactNumbers: Array.from(new Set(phoneMatches)),
     unclearNotes,
   };

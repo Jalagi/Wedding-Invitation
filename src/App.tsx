@@ -3,7 +3,6 @@ import { Volume2, VolumeX, Lock } from 'lucide-react';
 import { UPLOADED_CARD_WEDDING_DATA } from './data/weddingData';
 import type { LanguageCode, RsvpEntry, WeddingData } from './types/wedding';
 import {
-  loadRsvps,
   loadSavedLanguage,
   loadWeddingData,
   saveLanguage,
@@ -47,9 +46,6 @@ export function App() {
     let active = true;
     void loadWeddingData().then(({ data }) => {
       if (active) setWeddingData(data);
-    });
-    void loadRsvps().then((items) => {
-      if (active) setRsvps(items);
     });
     return () => {
       active = false;

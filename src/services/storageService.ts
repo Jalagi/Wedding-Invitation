@@ -1,99 +1,175 @@
-import { SAMPLE_WEDDING_DATA, UPLOADED_CARD_WEDDING_DATA } from '../data/weddingData';
+import { UPLOADED_CARD_WEDDING_DATA } from '../data/weddingData';
 import type { LanguageCode, RsvpEntry, WeddingData } from '../types/wedding';
-import { getSupabaseClient, isSupabaseConfigured } from './supabaseClient';
 
-const WEDDING_STORAGE_KEY = 'royal_telugu_wedding_data_v2';
 const LANGUAGE_STORAGE_KEY = 'royal_telugu_wedding_lang_v1';
-const RSVP_STORAGE_KEY = 'royal_telugu_wedding_rsvps_v1';
-const INVITATION_SLUG = 'sangita-prathamesh-2027';
 
 export interface SaveResult {
-  mode: 'supabase' | 'local';
+  ok: boolean;
   message: string;
 }
 
-export async function loadWeddingData(): Promise<{ data: WeddingData; source: 'supabase' | 'local' | 'default' }> {
-  const supabase = getSupabaseClient();
-  if (supabase) {
-    try {
-      const { data, error } = await supabase
-        .from('wedding_invitations')
-        .select('payload')
-        .eq('slug', INVITATION_SLUG)
-        .maybeSingle();
+export interface AdminSessionStatus {
+  authenticated: boolean;
+  email?: string;
+}
 
-      if (!error && data?.payload) {
-        return { data: data.payload as WeddingData, source: 'supabase' };
-      }
-    } catch {
-      // Fall back to localStorage / bundled data gracefully
-    }
-  }
-
+export async function loadWeddingData(): Promise<{ data: WeddingData; source: 'api' | 'default' }> {
   try {
-    const raw = localStorage.getItem(WEDDING_STORAGE_KEY);
-    if (raw) {
-      return { data: JSON.parse(raw) as WeddingData, source: 'local' };
+    const res = await fetch('/api/public/wedding', {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+    });
+    if (res.ok) {
+      const json = (await res.json()) as { data?: WeddingData | null };
+      if (json.data) {
+        return { data: json.data, source: 'api' };
+      }
     }
   } catch {
-    // ignore storage errors
+    // Graceful fallback to verified bundled wedding data
   }
 
   return { data: UPLOADED_CARD_WEDDING_DATA, source: 'default' };
 }
 
-export async function saveWeddingData(data: WeddingData): Promise<SaveResult> {
-  const payload: WeddingData = {
-    ...data,
-    updatedAt: new Date().toISOString(),
-  };
-
+export async function checkAdminSession(): Promise<AdminSessionStatus> {
   try {
-    localStorage.setItem(WEDDING_STORAGE_KEY, JSON.stringify(payload));
+    const res = await fetch('/api/admin/session', {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) return { authenticated: false };
+    const json = (await res.json()) as AdminSessionStatus;
+    return { authenticated: Boolean(json.authenticated), email: json.email };
   } catch {
-    // ignore quota errors
+    return { authenticated: false };
   }
-
-  const supabase = getSupabaseClient();
-  if (supabase && isSupabaseConfigured) {
-    try {
-      const { data: sessionData } = await supabase.auth.getSession();
-      if (sessionData.session) {
-        const { error } = await supabase
-          .from('wedding_invitations')
-          .upsert(
-            {
-              slug: INVITATION_SLUG,
-              payload,
-              updated_at: payload.updatedAt,
-            },
-            { onConflict: 'slug' }
-          );
-
-        if (!error) {
-          return {
-            mode: 'supabase',
-            message: 'Saved centrally to Supabase and cached locally. All guests will see these updates.',
-          };
-        }
-      }
-    } catch {
-      // fall through to local save notice
-    }
-  }
-
-  return {
-    mode: 'local',
-    message: isSupabaseConfigured
-      ? 'Saved in browser localStorage. Sign in via Supabase Auth to publish centrally.'
-      : 'Saved in browser localStorage (prototype mode). Connect Supabase in .env for shared multi-device updates.',
-  };
 }
 
-export async function resetWeddingData(preset: 'card' | 'sample'): Promise<WeddingData> {
-  const fresh = preset === 'sample' ? SAMPLE_WEDDING_DATA : UPLOADED_CARD_WEDDING_DATA;
-  await saveWeddingData(fresh);
-  return fresh;
+export async function loginAdmin(
+  email: string,
+  password: string
+): Promise<{ ok: boolean; email?: string; error?: string }> {
+  try {
+    const res = await fetch('/api/admin/login', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    });
+    const json = (await res.json().catch(() => ({}))) as {
+      authenticated?: boolean;
+      email?: string;
+      error?: string;
+    };
+
+    if (!res.ok || !json.authenticated) {
+      return {
+        ok: false,
+        error: json.error || 'Authentication failed. Please check your credentials.',
+      };
+    }
+
+    return { ok: true, email: json.email };
+  } catch {
+    return {
+      ok: false,
+      error: 'Server authentication service is unreachable. Deploy on Vercel or run vercel dev with server environment variables.',
+    };
+  }
+}
+
+export async function logoutAdmin(): Promise<void> {
+  try {
+    await fetch('/api/admin/logout', {
+      method: 'POST',
+      credentials: 'same-origin',
+    });
+  } catch {
+    // ignore
+  }
+}
+
+export async function saveWeddingData(data: WeddingData): Promise<SaveResult> {
+  try {
+    const res = await fetch('/api/admin/wedding', {
+      method: 'PUT',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ payload: data }),
+    });
+    const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+
+    if (!res.ok || !json.ok) {
+      return {
+        ok: false,
+        message: json.error || 'Unable to save wedding changes. Please sign in and try again.',
+      };
+    }
+
+    return {
+      ok: true,
+      message: 'Saved securely to the server database. All guests will see these updates.',
+    };
+  } catch {
+    return {
+      ok: false,
+      message: 'Unable to reach the admin save endpoint.',
+    };
+  }
+}
+
+export async function uploadProtectedWeddingCard(
+  file: File,
+  detectedMime: 'image/jpeg' | 'image/png' | 'application/pdf'
+): Promise<{ ok: boolean; storedRemotely: boolean; message: string }> {
+  try {
+    const buffer = await file.arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+    let binary = '';
+    const chunkSize = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+    }
+    const contentBase64 = btoa(binary);
+
+    const res = await fetch('/api/admin/upload-card', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mimeType: detectedMime, contentBase64 }),
+    });
+
+    const json = (await res.json().catch(() => ({}))) as {
+      validated?: boolean;
+      storedRemotely?: boolean;
+      error?: string;
+      message?: string;
+    };
+
+    if (!res.ok) {
+      return {
+        ok: false,
+        storedRemotely: false,
+        message: json.error || 'Card upload validation failed on server.',
+      };
+    }
+
+    return {
+      ok: true,
+      storedRemotely: Boolean(json.storedRemotely),
+      message: json.storedRemotely
+        ? 'Card verified and stored in private owner storage.'
+        : json.message || 'Card verified securely.',
+    };
+  } catch {
+    return {
+      ok: false,
+      storedRemotely: false,
+      message: 'Unable to reach private card upload endpoint.',
+    };
+  }
 }
 
 export function loadSavedLanguage(): LanguageCode {
@@ -116,70 +192,60 @@ export function saveLanguage(lang: LanguageCode): void {
   }
 }
 
-export async function loadRsvps(): Promise<RsvpEntry[]> {
-  const supabase = getSupabaseClient();
-  if (supabase) {
-    try {
-      const { data, error } = await supabase
-        .from('wedding_rsvps')
-        .select('*')
-        .eq('invitation_slug', INVITATION_SLUG)
-        .order('submitted_at', { ascending: false });
-
-      if (!error && Array.isArray(data)) {
-        return data.map((row) => ({
-          id: String(row.id),
-          guestName: String(row.guest_name),
-          attendees: Number(row.attendees),
-          status: row.status === 'not_attending' ? 'not_attending' : 'attending',
-          message: row.message ? String(row.message) : '',
-          submittedAt: String(row.submitted_at),
-        }));
-      }
-    } catch {
-      // fallback to local
-    }
-  }
-
+export async function loadRsvps(): Promise<{ rsvps: RsvpEntry[]; error?: string }> {
   try {
-    const raw = localStorage.getItem(RSVP_STORAGE_KEY);
-    if (raw) return JSON.parse(raw) as RsvpEntry[];
+    const res = await fetch('/api/admin/rsvps', {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+    });
+    const json = (await res.json().catch(() => ({}))) as {
+      rsvps?: RsvpEntry[];
+      error?: string;
+    };
+
+    if (!res.ok) {
+      return {
+        rsvps: [],
+        error: json.error || 'Unable to load guest attendance records.',
+      };
+    }
+
+    return { rsvps: Array.isArray(json.rsvps) ? json.rsvps : [] };
   } catch {
-    // ignore
+    return {
+      rsvps: [],
+      error: 'Attendance service is unavailable in offline static preview mode.',
+    };
   }
-  return [];
 }
 
-export async function submitRsvp(entry: Omit<RsvpEntry, 'id' | 'submittedAt'>): Promise<RsvpEntry> {
-  const fullEntry: RsvpEntry = {
-    ...entry,
-    id: `rsvp-${Date.now()}`,
-    submittedAt: new Date().toISOString(),
-  };
-
+export async function submitRsvp(
+  entry: Omit<RsvpEntry, 'id' | 'submittedAt'>
+): Promise<{ ok: boolean; entry?: RsvpEntry; error?: string }> {
   try {
-    const existingRaw = localStorage.getItem(RSVP_STORAGE_KEY);
-    const existing = existingRaw ? (JSON.parse(existingRaw) as RsvpEntry[]) : [];
-    localStorage.setItem(RSVP_STORAGE_KEY, JSON.stringify([fullEntry, ...existing]));
-  } catch {
-    // ignore
-  }
+    const res = await fetch('/api/public/rsvp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(entry),
+    });
+    const json = (await res.json().catch(() => ({}))) as {
+      entry?: RsvpEntry;
+      error?: string;
+    };
 
-  const supabase = getSupabaseClient();
-  if (supabase) {
-    try {
-      await supabase.from('wedding_rsvps').insert({
-        invitation_slug: INVITATION_SLUG,
-        guest_name: fullEntry.guestName,
-        attendees: fullEntry.attendees,
-        status: fullEntry.status,
-        message: fullEntry.message ?? '',
-        submitted_at: fullEntry.submittedAt,
-      });
-    } catch {
-      // local copy already saved
+    if (!res.ok || !json.entry) {
+      return {
+        ok: false,
+        error: json.error || 'Unable to submit RSVP right now. Please try again later.',
+      };
     }
-  }
 
-  return fullEntry;
+    return { ok: true, entry: json.entry };
+  } catch {
+    return {
+      ok: false,
+      error: 'Unable to connect to the RSVP server. Please try again shortly.',
+    };
+  }
 }

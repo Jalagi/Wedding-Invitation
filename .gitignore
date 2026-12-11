@@ -7,6 +7,13 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+# Environment & Secrets (NEVER commit .env files)
+.env
+.env.*
+!.env.example
+.vercel
+
+# Build & Dependencies
 node_modules
 dist
 dist-ssr
