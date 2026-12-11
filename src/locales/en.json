@@ -1,0 +1,102 @@
+{
+  "meta": {
+    "languageName": "English"
+  },
+  "welcome": {
+    "sacredTop": "|| SHREE GANESHAYA NAMAH ||",
+    "blessingLine": "With the blessings of our elders",
+    "cordiallyInvited": "YOU ARE CORDIALLY INVITED",
+    "openButton": "OPEN INVITATION",
+    "soundOn": "Sound On",
+    "soundOff": "Sound Off"
+  },
+  "scratch": {
+    "kicker": "Auspicious Reveal",
+    "title": "Something Beautiful Awaits...",
+    "subtitle": "Scratch Here to Reveal",
+    "hint": "Gently rub the antique gold foil with your finger or cursor",
+    "skipButton": "Tap to Reveal Directly",
+    "revealedBadge": "Save the Auspicious Date"
+  },
+  "announcement": {
+    "togetherWith": "Together with their families",
+    "daughterOf": "Youngest daughter of",
+    "sonOf": "Eldest son of",
+    "requestPleasure": "Request the pleasure of your company",
+    "from": "From"
+  },
+  "countdown": {
+    "kicker": "Counting Down to the Muhurtham",
+    "title": "Sacred Wedding Moments",
+    "days": "Days",
+    "hours": "Hours",
+    "minutes": "Minutes",
+    "seconds": "Seconds",
+    "celebrationTitle": "The Auspicious Wedding Has Begun!",
+    "celebrationSubtitle": "Thank you for showering your heartfelt blessings upon Sangita & Prathamesh."
+  },
+  "mandapam": {
+    "kicker": "Kalyana Mandapam",
+    "title": "Under the Sacred Canopy",
+    "subtitle": "Two souls united by sacred Vedic mantras, marigold garlands, and the eternal grace of elders."
+  },
+  "details": {
+    "kicker": "Wedding & Ceremony Details",
+    "title": "Auspicious Schedule & Venues",
+    "muhurthamLabel": "Shubha Muhurtham",
+    "dateLabel": "Wedding Date",
+    "timeLabel": "Muhurtham Time",
+    "tithiLabel": "Panchangam",
+    "feastLabel": "Preeti Bhojan (Feast)",
+    "venueLabel": "Wedding Venue",
+    "pratanamLabel": "Pratanam Ceremony",
+    "receptionLabel": "Reception",
+    "getDirections": "Get Directions",
+    "pratanamDirections": "Directions to Pratanam",
+    "contactLabel": "Contact"
+  },
+  "timeline": {
+    "kicker": "Celebration Journey",
+    "title": "Wedding Events Timeline",
+    "subtitle": "Every sacred ritual and joyful gathering leading up to the auspicious union"
+  },
+  "family": {
+    "kicker": "Warmest Regards",
+    "title": "Family Invitation",
+    "brideFamily": "Bride's Family",
+    "groomFamily": "Groom's Family",
+    "grandparents": "Grandparents",
+    "elders": "Aaple Vinit (Elders)",
+    "invitingMembers": "Inviting Family Members",
+    "youngsters": "With Love From",
+    "welcoming": "Swagatotsuk (Eager to Welcome)",
+    "pillars": "Aadharstambh (Pillars of Support)",
+    "littleInviters": "Chhote Nimantran (Little Inviters)",
+    "originalCardToggle": "View Original Marathi Card Text",
+    "hideOriginalCard": "Hide Original Marathi Text"
+  },
+  "closing": {
+    "headline": "Your Presence Will Make Our Celebration More Special",
+    "subline": "With Love and Blessings",
+    "rsvpTitle": "Kindly Confirm Your Presence (RSVP)",
+    "guestName": "Guest / Family Name",
+    "guestNamePlaceholder": "Enter your full name",
+    "attendees": "Number of Attendees",
+    "attending": "Joyfully Attending",
+    "notAttending": "Regretfully Unable to Attend",
+    "blessingsNote": "Blessings or Note (Optional)",
+    "blessingsPlaceholder": "Write your warm wishes for the couple...",
+    "submitRsvp": "Confirm Attendance",
+    "rsvpSuccess": "Thank you! Your response has been lovingly recorded.",
+    "shareTitle": "Share This Invitation",
+    "shareSubtitle": "Invite friends and relatives with one tap",
+    "shareWhatsapp": "Share on WhatsApp",
+    "copyLink": "Copy Invitation Link",
+    "linkCopied": "Invitation link copied!",
+    "nativeShare": "More Share Options"
+  },
+  "header": {
+    "adminLink": "Invitation Manager",
+    "sampleBadge": "Sample Preview Mode"
+  }
+}

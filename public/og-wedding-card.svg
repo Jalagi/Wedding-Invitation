@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <radialGradient id="ogBg" cx="50%" cy="45%" r="65%">
+      <stop offset="0%" stop-color="#7A141D" />
+      <stop offset="60%" stop-color="#4A0A10" />
+      <stop offset="100%" stop-color="#250407" />
+    </radialGradient>
+    <linearGradient id="ogGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F9E8A8" />
+      <stop offset="50%" stop-color="#D4AF37" />
+      <stop offset="100%" stop-color="#9A711D" />
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#ogBg)" />
+  <rect x="28" y="28" width="1144" height="574" rx="22" fill="none" stroke="url(#ogGold)" stroke-width="3" />
+  <rect x="42" y="42" width="1116" height="546" rx="16" fill="none" stroke="url(#ogGold)" stroke-width="1" opacity="0.65" />
+
+  <text x="600" y="128" text-anchor="middle" font-family="Georgia, serif" font-size="22" letter-spacing="6" fill="#F3DC8A">
+    || SHREE GANESHAYA NAMAH ||
+  </text>
+  <text x="600" y="176" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="26" fill="#F6ECD9">
+    With the blessings of the Jalagi &amp; Madas Families
+  </text>
+
+  <text x="600" y="285" text-anchor="middle" font-family="Georgia, serif" font-weight="bold" font-size="78" fill="url(#ogGold)">
+    Sangita &amp; Prathamesh
+  </text>
+
+  <line x1="360" y1="335" x2="840" y2="335" stroke="url(#ogGold)" stroke-width="1.5" opacity="0.7" />
+
+  <text x="600" y="395" text-anchor="middle" font-family="Georgia, serif" font-size="34" fill="#FDF8EE">
+    Thursday, 11 February 2027  •  12:30 PM
+  </text>
+  <text x="600" y="450" text-anchor="middle" font-family="Georgia, serif" font-size="26" fill="#F3DC8A">
+    Bhumi Hall, Dhole Patil Lawns, Rajapur Road, Sangamner
+  </text>
+  <text x="600" y="525" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" letter-spacing="4" fill="#D4AF37">
+    TAP TO OPEN ROYAL DIGITAL INVITATION
+  </text>
+</svg>
